@@ -1,0 +1,12 @@
+server:
+  port: 9300
+
+spring:
+  application:
+    name: lab07-viajes
+
+camunda:
+  client:
+    mode: self-managed
+    grpc-address: http://localhost:26500
+    rest-address: http://localhost:8080

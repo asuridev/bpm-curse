@@ -1,0 +1,175 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:zeebe="http://camunda.org/schema/zeebe/1.0"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xmlns:modeler="http://camunda.org/schema/modeler/1.0"
+                  id="Definitions_lab08"
+                  targetNamespace="http://bpmn.io/schema/bpmn"
+                  exporter="Camunda Modeler"
+                  exporterVersion="5.30.0"
+                  modeler:executionPlatform="Camunda Cloud"
+                  modeler:executionPlatformVersion="8.8.0">
+  <bpmn:process id="solicitud-credito" name="Solicitud de crédito" isExecutable="true">
+    <bpmn:startEvent id="Start_1" name="Solicitud recibida">
+      <bpmn:outgoing>Flow_1</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:serviceTask id="Task_Capacidad" name="Calcular capacidad de pago">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="creditos.capacidad" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_1</bpmn:incoming>
+      <bpmn:outgoing>Flow_2</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:businessRuleTask id="Task_Decidir" name="Decidir crédito">
+      <bpmn:extensionElements>
+        <zeebe:calledDecision decisionId="decision-credito" resultVariable="decision" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_2</bpmn:incoming>
+      <bpmn:outgoing>Flow_3</bpmn:outgoing>
+    </bpmn:businessRuleTask>
+    <bpmn:exclusiveGateway id="GW_Resultado" name="¿Resultado?" default="Flow_rechazado">
+      <bpmn:incoming>Flow_3</bpmn:incoming>
+      <bpmn:outgoing>Flow_aprobado</bpmn:outgoing>
+      <bpmn:outgoing>Flow_revision</bpmn:outgoing>
+      <bpmn:outgoing>Flow_rechazado</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_Revisar" name="Revisar solicitud">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:assignmentDefinition candidateGroups="analistas" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_revision</bpmn:incoming>
+      <bpmn:outgoing>Flow_revisada</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:exclusiveGateway id="GW_Manual" name="¿Aprobada por analista?" default="Flow_manual_no">
+      <bpmn:incoming>Flow_revisada</bpmn:incoming>
+      <bpmn:outgoing>Flow_manual_si</bpmn:outgoing>
+      <bpmn:outgoing>Flow_manual_no</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:serviceTask id="Task_Desembolsar" name="Desembolsar">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="creditos.desembolsar" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_aprobado</bpmn:incoming>
+      <bpmn:incoming>Flow_manual_si</bpmn:incoming>
+      <bpmn:outgoing>Flow_fin_ap</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:serviceTask id="Task_Notificar" name="Notificar rechazo">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="creditos.notificar-rechazo" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_rechazado</bpmn:incoming>
+      <bpmn:incoming>Flow_manual_no</bpmn:incoming>
+      <bpmn:outgoing>Flow_fin_re</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_Aprobado" name="Aprobado">
+      <bpmn:incoming>Flow_fin_ap</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="End_Rechazado" name="Rechazado">
+      <bpmn:incoming>Flow_fin_re</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_1" sourceRef="Start_1" targetRef="Task_Capacidad" />
+    <bpmn:sequenceFlow id="Flow_2" sourceRef="Task_Capacidad" targetRef="Task_Decidir" />
+    <bpmn:sequenceFlow id="Flow_3" sourceRef="Task_Decidir" targetRef="GW_Resultado" />
+    <bpmn:sequenceFlow id="Flow_aprobado" name="aprobado" sourceRef="GW_Resultado" targetRef="Task_Desembolsar">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=decision.resultado = "APROBADO"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_revision" name="revisión manual" sourceRef="GW_Resultado" targetRef="Task_Revisar">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=decision.resultado = "REVISION_MANUAL"</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_rechazado" name="rechazado (default)" sourceRef="GW_Resultado" targetRef="Task_Notificar" />
+    <bpmn:sequenceFlow id="Flow_revisada" sourceRef="Task_Revisar" targetRef="GW_Manual" />
+    <bpmn:sequenceFlow id="Flow_manual_si" name="sí" sourceRef="GW_Manual" targetRef="Task_Desembolsar">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression">=aprobadoManual = true</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_manual_no" name="no (default)" sourceRef="GW_Manual" targetRef="Task_Notificar" />
+    <bpmn:sequenceFlow id="Flow_fin_ap" sourceRef="Task_Desembolsar" targetRef="End_Aprobado" />
+    <bpmn:sequenceFlow id="Flow_fin_re" sourceRef="Task_Notificar" targetRef="End_Rechazado" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="solicitud-credito">
+      <bpmndi:BPMNShape id="Start_1_di" bpmnElement="Start_1">
+        <dc:Bounds x="152" y="182" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Capacidad_di" bpmnElement="Task_Capacidad">
+        <dc:Bounds x="240" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Decidir_di" bpmnElement="Task_Decidir">
+        <dc:Bounds x="390" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="GW_Resultado_di" bpmnElement="GW_Resultado" isMarkerVisible="true">
+        <dc:Bounds x="545" y="175" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Revisar_di" bpmnElement="Task_Revisar">
+        <dc:Bounds x="650" y="280" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="GW_Manual_di" bpmnElement="GW_Manual" isMarkerVisible="true">
+        <dc:Bounds x="795" y="295" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Desembolsar_di" bpmnElement="Task_Desembolsar">
+        <dc:Bounds x="650" y="80" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Notificar_di" bpmnElement="Task_Notificar">
+        <dc:Bounds x="650" y="440" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Aprobado_di" bpmnElement="End_Aprobado">
+        <dc:Bounds x="912" y="102" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Rechazado_di" bpmnElement="End_Rechazado">
+        <dc:Bounds x="912" y="462" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_1_di" bpmnElement="Flow_1">
+        <di:waypoint x="188" y="200" />
+        <di:waypoint x="240" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_2_di" bpmnElement="Flow_2">
+        <di:waypoint x="340" y="200" />
+        <di:waypoint x="390" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_3_di" bpmnElement="Flow_3">
+        <di:waypoint x="490" y="200" />
+        <di:waypoint x="545" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_aprobado_di" bpmnElement="Flow_aprobado">
+        <di:waypoint x="570" y="175" />
+        <di:waypoint x="570" y="120" />
+        <di:waypoint x="650" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_revision_di" bpmnElement="Flow_revision">
+        <di:waypoint x="570" y="225" />
+        <di:waypoint x="570" y="320" />
+        <di:waypoint x="650" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_rechazado_di" bpmnElement="Flow_rechazado">
+        <di:waypoint x="570" y="225" />
+        <di:waypoint x="570" y="480" />
+        <di:waypoint x="650" y="480" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_revisada_di" bpmnElement="Flow_revisada">
+        <di:waypoint x="750" y="320" />
+        <di:waypoint x="795" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_manual_si_di" bpmnElement="Flow_manual_si">
+        <di:waypoint x="820" y="295" />
+        <di:waypoint x="820" y="120" />
+        <di:waypoint x="750" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_manual_no_di" bpmnElement="Flow_manual_no">
+        <di:waypoint x="820" y="345" />
+        <di:waypoint x="820" y="480" />
+        <di:waypoint x="750" y="480" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_fin_ap_di" bpmnElement="Flow_fin_ap">
+        <di:waypoint x="750" y="120" />
+        <di:waypoint x="912" y="120" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_fin_re_di" bpmnElement="Flow_fin_re">
+        <di:waypoint x="750" y="480" />
+        <di:waypoint x="912" y="480" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

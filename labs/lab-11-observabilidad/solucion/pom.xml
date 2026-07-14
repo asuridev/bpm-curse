@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
+  <modelVersion>4.0.0</modelVersion>
+
+  <parent>
+    <groupId>org.springframework.boot</groupId>
+    <artifactId>spring-boot-starter-parent</artifactId>
+    <version>3.4.5</version>
+    <relativePath/>
+  </parent>
+
+  <groupId>com.bpmlab</groupId>
+  <artifactId>lab11-observabilidad</artifactId>
+  <version>1.0.0</version>
+  <packaging>pom</packaging>
+  <name>Lab 11 - Observabilidad y performance</name>
+
+  <modules>
+    <module>worker-lento</module>
+    <module>generador</module>
+  </modules>
+
+  <properties>
+    <java.version>21</java.version>
+    <camunda.version>8.8.3</camunda.version>
+  </properties>
+</project>

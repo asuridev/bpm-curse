@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:zeebe="http://camunda.org/schema/zeebe/1.0"
+                  xmlns:modeler="http://camunda.org/schema/modeler/1.0"
+                  id="Definitions_lab02"
+                  targetNamespace="http://bpmn.io/schema/bpmn"
+                  exporter="Camunda Modeler"
+                  exporterVersion="5.30.0"
+                  modeler:executionPlatform="Camunda Cloud"
+                  modeler:executionPlatformVersion="8.8.0">
+  <bpmn:process id="solicitud-compra" name="Solicitud de compra" isExecutable="true">
+    <bpmn:startEvent id="Start_1" name="Solicitud recibida">
+      <bpmn:outgoing>Flow_start</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:scriptTask id="Task_Registrar" name="Registrar datos">
+      <bpmn:extensionElements>
+        <zeebe:script expression="=&#34;SOL-&#34; + string(monto)" resultVariable="numeroSolicitud" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_start</bpmn:incoming>
+      <bpmn:outgoing>Flow_reg</bpmn:outgoing>
+    </bpmn:scriptTask>
+    <bpmn:exclusiveGateway id="GW_Requiere" name="¿Monto &gt; 1000?" default="Flow_no">
+      <bpmn:incoming>Flow_reg</bpmn:incoming>
+      <bpmn:outgoing>Flow_si</bpmn:outgoing>
+      <bpmn:outgoing>Flow_no</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:userTask id="Task_Aprobar" name="Aprobar solicitud">
+      <bpmn:extensionElements>
+        <zeebe:userTask />
+        <zeebe:formDefinition formId="aprobar-solicitud-form" />
+        <zeebe:assignmentDefinition candidateGroups="gerentes" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_si</bpmn:incoming>
+      <bpmn:outgoing>Flow_decidida</bpmn:outgoing>
+    </bpmn:userTask>
+    <bpmn:boundaryEvent id="Timer_Vence" name="2 min" attachedToRef="Task_Aprobar">
+      <bpmn:outgoing>Flow_vencida</bpmn:outgoing>
+      <bpmn:timerEventDefinition id="TimerDef_1">
+        <bpmn:timeDuration xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">PT2M</bpmn:timeDuration>
+      </bpmn:timerEventDefinition>
+    </bpmn:boundaryEvent>
+    <bpmn:exclusiveGateway id="GW_Aprobada" name="¿Aprobada?" default="Flow_rechazada">
+      <bpmn:incoming>Flow_decidida</bpmn:incoming>
+      <bpmn:outgoing>Flow_aprobada</bpmn:outgoing>
+      <bpmn:outgoing>Flow_rechazada</bpmn:outgoing>
+    </bpmn:exclusiveGateway>
+    <bpmn:scriptTask id="Task_Notificar" name="Notificar resultado">
+      <bpmn:extensionElements>
+        <zeebe:script expression="=&#34;Solicitud &#34; + numeroSolicitud + &#34; procesada&#34;" resultVariable="mensaje" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_no</bpmn:incoming>
+      <bpmn:incoming>Flow_aprobada</bpmn:incoming>
+      <bpmn:outgoing>Flow_fin</bpmn:outgoing>
+    </bpmn:scriptTask>
+    <bpmn:endEvent id="End_Procesada" name="Procesada">
+      <bpmn:incoming>Flow_fin</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="End_Rechazada" name="Rechazada">
+      <bpmn:incoming>Flow_rechazada</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="End_Vencida" name="Vencida">
+      <bpmn:incoming>Flow_vencida</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_start" sourceRef="Start_1" targetRef="Task_Registrar" />
+    <bpmn:sequenceFlow id="Flow_reg" sourceRef="Task_Registrar" targetRef="GW_Requiere" />
+    <bpmn:sequenceFlow id="Flow_si" name="sí" sourceRef="GW_Requiere" targetRef="Task_Aprobar">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">=monto &gt; 1000</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_no" name="no (default)" sourceRef="GW_Requiere" targetRef="Task_Notificar" />
+    <bpmn:sequenceFlow id="Flow_decidida" sourceRef="Task_Aprobar" targetRef="GW_Aprobada" />
+    <bpmn:sequenceFlow id="Flow_aprobada" name="sí" sourceRef="GW_Aprobada" targetRef="Task_Notificar">
+      <bpmn:conditionExpression xsi:type="bpmn:tFormalExpression" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">=aprobada = true</bpmn:conditionExpression>
+    </bpmn:sequenceFlow>
+    <bpmn:sequenceFlow id="Flow_rechazada" name="no (default)" sourceRef="GW_Aprobada" targetRef="End_Rechazada" />
+    <bpmn:sequenceFlow id="Flow_vencida" sourceRef="Timer_Vence" targetRef="End_Vencida" />
+    <bpmn:sequenceFlow id="Flow_fin" sourceRef="Task_Notificar" targetRef="End_Procesada" />
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="solicitud-compra">
+      <bpmndi:BPMNShape id="Start_1_di" bpmnElement="Start_1">
+        <dc:Bounds x="152" y="182" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Registrar_di" bpmnElement="Task_Registrar">
+        <dc:Bounds x="240" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="GW_Requiere_di" bpmnElement="GW_Requiere" isMarkerVisible="true">
+        <dc:Bounds x="395" y="175" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Aprobar_di" bpmnElement="Task_Aprobar">
+        <dc:Bounds x="500" y="280" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Timer_Vence_di" bpmnElement="Timer_Vence">
+        <dc:Bounds x="562" y="342" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="GW_Aprobada_di" bpmnElement="GW_Aprobada" isMarkerVisible="true">
+        <dc:Bounds x="655" y="295" width="50" height="50" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Notificar_di" bpmnElement="Task_Notificar">
+        <dc:Bounds x="760" y="160" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Procesada_di" bpmnElement="End_Procesada">
+        <dc:Bounds x="922" y="182" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Rechazada_di" bpmnElement="End_Rechazada">
+        <dc:Bounds x="922" y="302" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Vencida_di" bpmnElement="End_Vencida">
+        <dc:Bounds x="562" y="442" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_start_di" bpmnElement="Flow_start">
+        <di:waypoint x="188" y="200" />
+        <di:waypoint x="240" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_reg_di" bpmnElement="Flow_reg">
+        <di:waypoint x="340" y="200" />
+        <di:waypoint x="395" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_si_di" bpmnElement="Flow_si">
+        <di:waypoint x="420" y="225" />
+        <di:waypoint x="420" y="320" />
+        <di:waypoint x="500" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_no_di" bpmnElement="Flow_no">
+        <di:waypoint x="445" y="200" />
+        <di:waypoint x="760" y="200" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_decidida_di" bpmnElement="Flow_decidida">
+        <di:waypoint x="600" y="320" />
+        <di:waypoint x="655" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_aprobada_di" bpmnElement="Flow_aprobada">
+        <di:waypoint x="680" y="295" />
+        <di:waypoint x="680" y="220" />
+        <di:waypoint x="760" y="220" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_rechazada_di" bpmnElement="Flow_rechazada">
+        <di:waypoint x="705" y="320" />
+        <di:waypoint x="922" y="320" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_vencida_di" bpmnElement="Flow_vencida">
+        <di:waypoint x="580" y="378" />
+        <di:waypoint x="580" y="442" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_fin_di" bpmnElement="Flow_fin">
+        <di:waypoint x="860" y="200" />
+        <di:waypoint x="922" y="200" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

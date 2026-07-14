@@ -1,0 +1,36 @@
+{
+  "id": "aprobar-solicitud-form",
+  "type": "default",
+  "executionPlatform": "Camunda Cloud",
+  "executionPlatformVersion": "8.8.0",
+  "schemaVersion": 16,
+  "components": [
+    {
+      "type": "textfield",
+      "id": "Field_numero",
+      "key": "numeroSolicitud",
+      "label": "Número de solicitud",
+      "readonly": true
+    },
+    {
+      "type": "number",
+      "id": "Field_monto",
+      "key": "monto",
+      "label": "Monto",
+      "readonly": true
+    },
+    {
+      "type": "checkbox",
+      "id": "Field_aprobada",
+      "key": "aprobada",
+      "label": "¿Aprobar la solicitud?",
+      "defaultValue": false
+    },
+    {
+      "type": "textarea",
+      "id": "Field_comentario",
+      "key": "comentario",
+      "label": "Comentario"
+    }
+  ]
+}

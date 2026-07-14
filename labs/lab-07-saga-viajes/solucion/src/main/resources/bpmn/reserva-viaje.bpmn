@@ -1,0 +1,257 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<bpmn:definitions xmlns:bpmn="http://www.omg.org/spec/BPMN/20100524/MODEL"
+                  xmlns:bpmndi="http://www.omg.org/spec/BPMN/20100524/DI"
+                  xmlns:dc="http://www.omg.org/spec/DD/20100524/DC"
+                  xmlns:di="http://www.omg.org/spec/DD/20100524/DI"
+                  xmlns:zeebe="http://camunda.org/schema/zeebe/1.0"
+                  xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+                  xmlns:modeler="http://camunda.org/schema/modeler/1.0"
+                  id="Definitions_lab07"
+                  targetNamespace="http://bpmn.io/schema/bpmn"
+                  exporter="Camunda Modeler"
+                  exporterVersion="5.30.0"
+                  modeler:executionPlatform="Camunda Cloud"
+                  modeler:executionPlatformVersion="8.8.0">
+  <bpmn:error id="Error_SinDisp" name="Sin disponibilidad" errorCode="SIN_DISPONIBILIDAD" />
+  <bpmn:message id="Msg_ViajeCancelado" name="viaje-cancelado">
+    <bpmn:extensionElements>
+      <zeebe:subscription correlationKey="=viajeId" />
+    </bpmn:extensionElements>
+  </bpmn:message>
+  <bpmn:process id="reserva-viaje" name="Reserva de viaje (saga)" isExecutable="true">
+    <bpmn:startEvent id="Start_1" name="Viaje solicitado">
+      <bpmn:outgoing>Flow_a</bpmn:outgoing>
+    </bpmn:startEvent>
+    <bpmn:subProcess id="SP_Reservas" name="Reservar componentes del viaje">
+      <bpmn:incoming>Flow_a</bpmn:incoming>
+      <bpmn:outgoing>Flow_b</bpmn:outgoing>
+      <bpmn:startEvent id="SP_Start">
+        <bpmn:outgoing>Flow_s1</bpmn:outgoing>
+      </bpmn:startEvent>
+      <bpmn:serviceTask id="Task_Vuelo" name="Reservar vuelo">
+        <bpmn:extensionElements>
+          <zeebe:taskDefinition type="viajes.reservar-vuelo" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>Flow_s1</bpmn:incoming>
+        <bpmn:outgoing>Flow_s2</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:boundaryEvent id="Bnd_CompVuelo" attachedToRef="Task_Vuelo">
+        <bpmn:compensateEventDefinition id="CompDef_V" />
+      </bpmn:boundaryEvent>
+      <bpmn:serviceTask id="Task_CancelarVuelo" name="Cancelar vuelo" isForCompensation="true">
+        <bpmn:extensionElements>
+          <zeebe:taskDefinition type="viajes.cancelar-vuelo" />
+        </bpmn:extensionElements>
+      </bpmn:serviceTask>
+      <bpmn:serviceTask id="Task_Hotel" name="Reservar hotel">
+        <bpmn:extensionElements>
+          <zeebe:taskDefinition type="viajes.reservar-hotel" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>Flow_s2</bpmn:incoming>
+        <bpmn:outgoing>Flow_s3</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:boundaryEvent id="Bnd_CompHotel" attachedToRef="Task_Hotel">
+        <bpmn:compensateEventDefinition id="CompDef_H" />
+      </bpmn:boundaryEvent>
+      <bpmn:serviceTask id="Task_CancelarHotel" name="Cancelar hotel" isForCompensation="true">
+        <bpmn:extensionElements>
+          <zeebe:taskDefinition type="viajes.cancelar-hotel" />
+        </bpmn:extensionElements>
+      </bpmn:serviceTask>
+      <bpmn:serviceTask id="Task_Auto" name="Reservar auto">
+        <bpmn:extensionElements>
+          <zeebe:taskDefinition type="viajes.reservar-auto" />
+        </bpmn:extensionElements>
+        <bpmn:incoming>Flow_s3</bpmn:incoming>
+        <bpmn:outgoing>Flow_s4</bpmn:outgoing>
+      </bpmn:serviceTask>
+      <bpmn:boundaryEvent id="Bnd_CompAuto" attachedToRef="Task_Auto">
+        <bpmn:compensateEventDefinition id="CompDef_A" />
+      </bpmn:boundaryEvent>
+      <bpmn:serviceTask id="Task_CancelarAuto" name="Cancelar auto" isForCompensation="true">
+        <bpmn:extensionElements>
+          <zeebe:taskDefinition type="viajes.cancelar-auto" />
+        </bpmn:extensionElements>
+      </bpmn:serviceTask>
+      <bpmn:endEvent id="SP_End">
+        <bpmn:incoming>Flow_s4</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="Flow_s1" sourceRef="SP_Start" targetRef="Task_Vuelo" />
+      <bpmn:sequenceFlow id="Flow_s2" sourceRef="Task_Vuelo" targetRef="Task_Hotel" />
+      <bpmn:sequenceFlow id="Flow_s3" sourceRef="Task_Hotel" targetRef="Task_Auto" />
+      <bpmn:sequenceFlow id="Flow_s4" sourceRef="Task_Auto" targetRef="SP_End" />
+      <bpmn:association id="Assoc_V" associationDirection="One" sourceRef="Bnd_CompVuelo" targetRef="Task_CancelarVuelo" />
+      <bpmn:association id="Assoc_H" associationDirection="One" sourceRef="Bnd_CompHotel" targetRef="Task_CancelarHotel" />
+      <bpmn:association id="Assoc_A" associationDirection="One" sourceRef="Bnd_CompAuto" targetRef="Task_CancelarAuto" />
+    </bpmn:subProcess>
+    <bpmn:boundaryEvent id="Bnd_Error" name="Sin disponibilidad" attachedToRef="SP_Reservas">
+      <bpmn:outgoing>Flow_err</bpmn:outgoing>
+      <bpmn:errorEventDefinition id="ErrDef_1" errorRef="Error_SinDisp" />
+    </bpmn:boundaryEvent>
+    <bpmn:intermediateThrowEvent id="Throw_Comp" name="Compensar reservas">
+      <bpmn:incoming>Flow_err</bpmn:incoming>
+      <bpmn:outgoing>Flow_comp</bpmn:outgoing>
+      <bpmn:compensateEventDefinition id="CompThrowDef_1" />
+    </bpmn:intermediateThrowEvent>
+    <bpmn:serviceTask id="Task_Confirmar" name="Confirmar viaje">
+      <bpmn:extensionElements>
+        <zeebe:taskDefinition type="viajes.confirmar" />
+      </bpmn:extensionElements>
+      <bpmn:incoming>Flow_b</bpmn:incoming>
+      <bpmn:outgoing>Flow_c</bpmn:outgoing>
+    </bpmn:serviceTask>
+    <bpmn:endEvent id="End_Confirmado" name="Viaje confirmado">
+      <bpmn:incoming>Flow_c</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:endEvent id="End_Cancelado" name="Viaje cancelado">
+      <bpmn:incoming>Flow_comp</bpmn:incoming>
+    </bpmn:endEvent>
+    <bpmn:sequenceFlow id="Flow_a" sourceRef="Start_1" targetRef="SP_Reservas" />
+    <bpmn:sequenceFlow id="Flow_b" sourceRef="SP_Reservas" targetRef="Task_Confirmar" />
+    <bpmn:sequenceFlow id="Flow_c" sourceRef="Task_Confirmar" targetRef="End_Confirmado" />
+    <bpmn:sequenceFlow id="Flow_err" sourceRef="Bnd_Error" targetRef="Throw_Comp" />
+    <bpmn:sequenceFlow id="Flow_comp" sourceRef="Throw_Comp" targetRef="End_Cancelado" />
+    <bpmn:subProcess id="ESP_Cancelacion" name="Cancelación del cliente" triggeredByEvent="true">
+      <bpmn:startEvent id="ESP_Start" name="Viaje cancelado por cliente" isInterrupting="true">
+        <bpmn:outgoing>Flow_esp1</bpmn:outgoing>
+        <bpmn:messageEventDefinition id="MsgDef_Cancel" messageRef="Msg_ViajeCancelado" />
+      </bpmn:startEvent>
+      <bpmn:intermediateThrowEvent id="ESP_Throw" name="Compensar lo reservado">
+        <bpmn:incoming>Flow_esp1</bpmn:incoming>
+        <bpmn:outgoing>Flow_esp2</bpmn:outgoing>
+        <bpmn:compensateEventDefinition id="CompThrowDef_2" />
+      </bpmn:intermediateThrowEvent>
+      <bpmn:endEvent id="ESP_End" name="Cancelado por cliente">
+        <bpmn:incoming>Flow_esp2</bpmn:incoming>
+      </bpmn:endEvent>
+      <bpmn:sequenceFlow id="Flow_esp1" sourceRef="ESP_Start" targetRef="ESP_Throw" />
+      <bpmn:sequenceFlow id="Flow_esp2" sourceRef="ESP_Throw" targetRef="ESP_End" />
+    </bpmn:subProcess>
+  </bpmn:process>
+  <bpmndi:BPMNDiagram id="BPMNDiagram_1">
+    <bpmndi:BPMNPlane id="BPMNPlane_1" bpmnElement="reserva-viaje">
+      <bpmndi:BPMNShape id="Start_1_di" bpmnElement="Start_1">
+        <dc:Bounds x="132" y="222" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="SP_Reservas_di" bpmnElement="SP_Reservas" isExpanded="true">
+        <dc:Bounds x="220" y="80" width="620" height="320" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="SP_Start_di" bpmnElement="SP_Start">
+        <dc:Bounds x="242" y="142" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Vuelo_di" bpmnElement="Task_Vuelo">
+        <dc:Bounds x="310" y="120" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Bnd_CompVuelo_di" bpmnElement="Bnd_CompVuelo">
+        <dc:Bounds x="342" y="182" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CancelarVuelo_di" bpmnElement="Task_CancelarVuelo">
+        <dc:Bounds x="310" y="280" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Hotel_di" bpmnElement="Task_Hotel">
+        <dc:Bounds x="470" y="120" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Bnd_CompHotel_di" bpmnElement="Bnd_CompHotel">
+        <dc:Bounds x="502" y="182" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CancelarHotel_di" bpmnElement="Task_CancelarHotel">
+        <dc:Bounds x="470" y="280" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Auto_di" bpmnElement="Task_Auto">
+        <dc:Bounds x="630" y="120" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Bnd_CompAuto_di" bpmnElement="Bnd_CompAuto">
+        <dc:Bounds x="662" y="182" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_CancelarAuto_di" bpmnElement="Task_CancelarAuto">
+        <dc:Bounds x="630" y="280" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="SP_End_di" bpmnElement="SP_End">
+        <dc:Bounds x="772" y="142" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Bnd_Error_di" bpmnElement="Bnd_Error">
+        <dc:Bounds x="512" y="382" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Throw_Comp_di" bpmnElement="Throw_Comp">
+        <dc:Bounds x="512" y="482" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="Task_Confirmar_di" bpmnElement="Task_Confirmar">
+        <dc:Bounds x="890" y="200" width="100" height="80" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Confirmado_di" bpmnElement="End_Confirmado">
+        <dc:Bounds x="1042" y="222" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="End_Cancelado_di" bpmnElement="End_Cancelado">
+        <dc:Bounds x="652" y="482" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ESP_Cancelacion_di" bpmnElement="ESP_Cancelacion" isExpanded="true">
+        <dc:Bounds x="890" y="380" width="330" height="140" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ESP_Start_di" bpmnElement="ESP_Start">
+        <dc:Bounds x="912" y="432" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ESP_Throw_di" bpmnElement="ESP_Throw">
+        <dc:Bounds x="1022" y="432" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNShape id="ESP_End_di" bpmnElement="ESP_End">
+        <dc:Bounds x="1132" y="432" width="36" height="36" />
+      </bpmndi:BPMNShape>
+      <bpmndi:BPMNEdge id="Flow_esp1_di" bpmnElement="Flow_esp1">
+        <di:waypoint x="948" y="450" />
+        <di:waypoint x="1022" y="450" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_esp2_di" bpmnElement="Flow_esp2">
+        <di:waypoint x="1058" y="450" />
+        <di:waypoint x="1132" y="450" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_a_di" bpmnElement="Flow_a">
+        <di:waypoint x="168" y="240" />
+        <di:waypoint x="220" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_s1_di" bpmnElement="Flow_s1">
+        <di:waypoint x="278" y="160" />
+        <di:waypoint x="310" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_s2_di" bpmnElement="Flow_s2">
+        <di:waypoint x="410" y="160" />
+        <di:waypoint x="470" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_s3_di" bpmnElement="Flow_s3">
+        <di:waypoint x="570" y="160" />
+        <di:waypoint x="630" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_s4_di" bpmnElement="Flow_s4">
+        <di:waypoint x="730" y="160" />
+        <di:waypoint x="772" y="160" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Assoc_V_di" bpmnElement="Assoc_V">
+        <di:waypoint x="360" y="218" />
+        <di:waypoint x="360" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Assoc_H_di" bpmnElement="Assoc_H">
+        <di:waypoint x="520" y="218" />
+        <di:waypoint x="520" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Assoc_A_di" bpmnElement="Assoc_A">
+        <di:waypoint x="680" y="218" />
+        <di:waypoint x="680" y="280" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_b_di" bpmnElement="Flow_b">
+        <di:waypoint x="840" y="240" />
+        <di:waypoint x="890" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_c_di" bpmnElement="Flow_c">
+        <di:waypoint x="990" y="240" />
+        <di:waypoint x="1042" y="240" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_err_di" bpmnElement="Flow_err">
+        <di:waypoint x="530" y="418" />
+        <di:waypoint x="530" y="482" />
+      </bpmndi:BPMNEdge>
+      <bpmndi:BPMNEdge id="Flow_comp_di" bpmnElement="Flow_comp">
+        <di:waypoint x="548" y="500" />
+        <di:waypoint x="652" y="500" />
+      </bpmndi:BPMNEdge>
+    </bpmndi:BPMNPlane>
+  </bpmndi:BPMNDiagram>
+</bpmn:definitions>

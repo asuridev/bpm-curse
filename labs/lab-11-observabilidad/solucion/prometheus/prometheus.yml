@@ -1,0 +1,15 @@
+global:
+  scrape_interval: 5s
+
+scrape_configs:
+  # Métricas del broker/gateway Zeebe (c8run o compose exponen 9600)
+  - job_name: zeebe
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:9600"]
+
+  # Métricas del worker Spring Boot (Micrometer + Actuator)
+  - job_name: worker-lento
+    metrics_path: /actuator/prometheus
+    static_configs:
+      - targets: ["host.docker.internal:9500"]

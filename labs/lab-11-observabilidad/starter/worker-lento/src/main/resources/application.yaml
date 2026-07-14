@@ -1,0 +1,24 @@
+server:
+  port: 9500
+
+spring:
+  application:
+    name: worker-lento
+
+camunda:
+  client:
+    mode: self-managed
+    grpc-address: http://localhost:26500
+    rest-address: http://localhost:8080
+    worker:
+      defaults:
+        # Configuración "mala" a propósito (línea base de la Parte B).
+        # Parte C: sube max-jobs-active a 32 y activa stream-enabled.
+        max-jobs-active: 1
+        stream-enabled: false
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,prometheus,metrics

@@ -1,0 +1,13 @@
+spring:
+  application:
+    name: lab05-pagos
+
+camunda:
+  client:
+    mode: self-managed
+    grpc-address: http://localhost:26500
+    rest-address: http://localhost:8080
+
+logging:
+  level:
+    com.bpmlab: INFO

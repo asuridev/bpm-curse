@@ -1,0 +1,12 @@
+server:
+  port: 9101
+
+spring:
+  application:
+    name: ms-inventario
+
+camunda:
+  client:
+    mode: self-managed
+    grpc-address: http://localhost:26500
+    rest-address: http://localhost:8080

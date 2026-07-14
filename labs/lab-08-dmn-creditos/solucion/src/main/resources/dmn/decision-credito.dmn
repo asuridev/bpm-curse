@@ -1,0 +1,69 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<definitions xmlns="https://www.omg.org/spec/DMN/20191111/MODEL/"
+             xmlns:dmndi="https://www.omg.org/spec/DMN/20191111/DMNDI/"
+             xmlns:dc="http://www.omg.org/spec/DMN/20180521/DC/"
+             xmlns:modeler="http://camunda.org/schema/modeler/1.0"
+             id="Definitions_credito"
+             name="Decisión de crédito"
+             namespace="http://camunda.org/schema/1.0/dmn"
+             exporter="Camunda Modeler"
+             exporterVersion="5.30.0"
+             modeler:executionPlatform="Camunda Cloud"
+             modeler:executionPlatformVersion="8.8.0">
+  <decision id="decision-credito" name="Decidir crédito">
+    <decisionTable id="DecisionTable_credito" hitPolicy="UNIQUE">
+      <input id="Input_score" label="Score">
+        <inputExpression id="InputExpression_score" typeRef="number">
+          <text>score</text>
+        </inputExpression>
+      </input>
+      <input id="Input_capacidad" label="Capacidad de pago">
+        <inputExpression id="InputExpression_capacidad" typeRef="number">
+          <text>capacidadPago</text>
+        </inputExpression>
+      </input>
+      <output id="Output_resultado" label="Resultado" name="resultado" typeRef="string" />
+      <output id="Output_tasa" label="Tasa" name="tasa" typeRef="number" />
+      <rule id="Rule_1">
+        <description>Score alto con buena capacidad</description>
+        <inputEntry id="R1_I1"><text>&gt;= 750</text></inputEntry>
+        <inputEntry id="R1_I2"><text>&gt;= 0.3</text></inputEntry>
+        <outputEntry id="R1_O1"><text>"APROBADO"</text></outputEntry>
+        <outputEntry id="R1_O2"><text>0.14</text></outputEntry>
+      </rule>
+      <rule id="Rule_2">
+        <description>Score alto, capacidad justa (Parte E: cambiar rango a [720..750) y agregar regla nueva)</description>
+        <inputEntry id="R2_I1"><text>&gt;= 750</text></inputEntry>
+        <inputEntry id="R2_I2"><text>&lt; 0.3</text></inputEntry>
+        <outputEntry id="R2_O1"><text>"REVISION_MANUAL"</text></outputEntry>
+        <outputEntry id="R2_O2"><text>0.16</text></outputEntry>
+      </rule>
+      <rule id="Rule_3">
+        <inputEntry id="R3_I1"><text>[600..750)</text></inputEntry>
+        <inputEntry id="R3_I2"><text>&gt;= 0.4</text></inputEntry>
+        <outputEntry id="R3_O1"><text>"APROBADO"</text></outputEntry>
+        <outputEntry id="R3_O2"><text>0.19</text></outputEntry>
+      </rule>
+      <rule id="Rule_4">
+        <inputEntry id="R4_I1"><text>[600..750)</text></inputEntry>
+        <inputEntry id="R4_I2"><text>&lt; 0.4</text></inputEntry>
+        <outputEntry id="R4_O1"><text>"REVISION_MANUAL"</text></outputEntry>
+        <outputEntry id="R4_O2"><text>0.21</text></outputEntry>
+      </rule>
+      <rule id="Rule_5">
+        <description>Score insuficiente</description>
+        <inputEntry id="R5_I1"><text>&lt; 600</text></inputEntry>
+        <inputEntry id="R5_I2"><text>-</text></inputEntry>
+        <outputEntry id="R5_O1"><text>"RECHAZADO"</text></outputEntry>
+        <outputEntry id="R5_O2"><text>null</text></outputEntry>
+      </rule>
+    </decisionTable>
+  </decision>
+  <dmndi:DMNDI>
+    <dmndi:DMNDiagram>
+      <dmndi:DMNShape dmnElementRef="decision-credito">
+        <dc:Bounds height="80" width="180" x="160" y="100" />
+      </dmndi:DMNShape>
+    </dmndi:DMNDiagram>
+  </dmndi:DMNDI>
+</definitions>
